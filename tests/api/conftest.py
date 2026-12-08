@@ -2,7 +2,7 @@
 
 import io
 import json
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -166,3 +166,38 @@ def probe_factory(settings_factory: Callable[..., Settings]) -> ProbeFactory:
 @pytest.fixture
 def probe(probe_factory: ProbeFactory) -> Probe:
     return probe_factory()
+
+
+@pytest.fixture
+def app(settings: Settings) -> FastAPI:
+    """Create a function-scoped FastAPI application using the shared test settings."""
+    return create_app(settings)
+
+
+@pytest.fixture
+def api_base_url() -> str:
+    """Provide the default base URL; tests can override this fixture when required."""
+    return "http://test"
+
+
+@pytest.fixture
+async def api_client(
+    app: FastAPI,
+    api_base_url: str,
+    anyio_backend: str,
+) -> AsyncIterator[httpx.AsyncClient]:
+    """Provide an HTTPX client with explicit app lifespan and deterministic cleanup.
+
+    ASGITransport does not manage the ASGI lifespan. The outer context therefore
+    starts the application lifespan explicitly. The inner context closes HTTPX
+    before application shutdown disposes the application's database engine.
+    """
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url=api_base_url,
+        ) as client:
+            yield client
+
+        # This assertion runs during fixture teardown, including after test failures.
+        assert client.is_closed, "HTTPX client must close before application shutdown"
