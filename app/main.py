@@ -18,8 +18,10 @@ from app.persistence.session import create_db_engine
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
-    app.state.engine.dispose()
+    try:
+        yield
+    finally:
+        app.state.engine.dispose()
 
 
 def create_app(settings: Settings | None = None, engine: Engine | None = None) -> FastAPI:

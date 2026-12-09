@@ -146,13 +146,15 @@ async def test_exception_path_closes_client_and_disposes_engine(
     monkeypatch.setattr(engine, "dispose", tracked_dispose)
 
     with pytest.raises(RuntimeError, match="intentional test exception"):
-        async with app.router.lifespan_context(app):
-            async with httpx.AsyncClient(
+        async with (
+            app.router.lifespan_context(app),
+            httpx.AsyncClient(
                 transport=httpx.ASGITransport(app=app),
                 base_url="http://test",
-            ) as active_client:
-                client = active_client
-                raise RuntimeError("intentional test exception")
+            ) as active_client,
+        ):
+            client = active_client
+            raise RuntimeError("intentional test exception")
 
     assert client is not None
     assert client.is_closed
