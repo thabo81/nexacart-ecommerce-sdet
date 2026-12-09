@@ -35,7 +35,7 @@ class ControlledClock:
         return self._current_time
 
     def advance(self, seconds: int) -> datetime:
-        if type(seconds) is not int:
+        if isinstance(seconds, bool) or not isinstance(seconds, int):
             raise TypeError("Clock advancement must be an integer number of seconds.")
         self._current_time += timedelta(seconds=seconds)
         return self._current_time
